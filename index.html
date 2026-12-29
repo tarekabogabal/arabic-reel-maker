@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صانع الريلز الدينية — صوت وصور ونص مشكّل</title>
+<style>
+  :root{--navy:#0b1e3a;--gold:#c9a227;--paper:#f7f4ef;--ink:#1a1a1a;--line:#e5dad5}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--paper);color:var(--ink);margin:0}
+  header{background:var(--navy);color:#fff;padding:28px 16px 22px;text-align:center}
+  header h1{margin:0;font-size:29px}
+  header p{margin:8px auto 0;color:#cfd8ea;max-width:580px;line-height:1.8}
+  .stars{color:var(--gold);letter-spacing:12px;font-size:12px;margin-top:14px}
+  main{max-width:820px;margin:auto;padding:18px 14px 30px}
+  section{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 2px 10px rgba(26,26,26,.05)}
+  h2{font-size:20px;margin:0 0 6px}
+  h2::before{content:"◆ ";color:var(--gold);font-size:13px;vertical-align:middle}
+  .hint{color:#666;font-size:14px;margin:0 0 10px;line-height:1.7}
+  label{display:block;font-size:14px;margin:12px 0 4px}
+  input,textarea,select{width:100%;padding:11px;border:1px solid #cfc8c0;border-radius:10px;font-size:16px;background:#fff}
+  textarea{min-height:120px;line-height:2}
+  button{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:13px 20px;font-size:16px;cursor:pointer;margin-top:14px;width:100%}
+  button.gold{background:var(--gold);color:#1a1a1a;font-weight:bold}
+  button:disabled{opacity:.5;cursor:wait}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  canvas{width:100%;max-width:360px;aspect-ratio:9/16;display:block;margin:14px auto;background:var(--navy);border-radius:14px}
+  .status{text-align:center;color:#555;margin-top:10px;line-height:1.8}
+  a.dl{display:none;text-align:center;background:#128c4a;color:#fff;text-decoration:none;border-radius:10px;padding:13px;margin-top:12px;font-size:16px}
+  footer{text-align:center;color:#777;font-size:13px;padding:0 16px 26px;line-height:1.9}
+</style>
+</head>
+<body>
+<header>
+  <h1>صانع الريلز الدينية</h1>
+  <p>ارفع صوت الشيخ وصور المشاهد، واكتب النص المشكّل سطرًا سطرًا، وهيطلع لك ريلز عمودي 9:16 جاهز للنشر. كل حاجة بتتعمل على جهازك.</p>
+  <div class="stars">✦✦✦✦✦</div>
+</header>
+<main>
+  <section>
+    <h2>الصوت والصور</h2>
+    <p class="hint">الصوت الأصلي بيتحط كامل من غير تعديل. الصور بتتقسم بالتساوي على مدة الصوت، وكل صورة بتتحرك حركة هادية (زوم بطيء).</p>
+    <label>ملف الصوت (MP3 أو M4A)</label>
+    <input id="audioFile" type="file" accept="audio/*">
+    <label>صور المشاهد (اختار أكتر من صورة بالترتيب)</label>
+    <input id="imageFiles" type="file" accept="image/*" multiple>
+    <div class="grid">
+      <div><label>عنوان الريلز (يظهر فوق)</label><input id="title" type="text" placeholder="الغيبة والنميمة"></div>
+      <div><label>لون النص</label>
+        <select id="textColor"><option value="#ffffff">أبيض</option><option value="#c9a227">ذهبي</option></select></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>النص المشكّل</h2>
+    <p class="hint">اكتب كل جملة في سطر لوحدها، بالتشكيل الكامل. الأسطر بتتوزع بالتساوي على مدة الصوت وبتظهر فوق الصورة. راجع التشكيل والنحو كويس قبل الإنشاء.</p>
+    <textarea id="lines" placeholder="لَا يَدْخُلُ الْجَنَّةَ نَمَّامٌ&#10;ذِكْرُكَ أَخَاكَ بِمَا يَكْرَهُ"></textarea>
+  </section>
+
+  <section>
+    <h2>المعاينة والإنشاء</h2>
+    <canvas id="cv" width="1080" height="1920"></canvas>
+    <button id="previewBtn" onclick="preview()">معاينة بالصوت</button>
+    <button id="makeBtn" class="gold" onclick="make()">إنشاء الفيديو وتنزيله</button>
+    <div class="status" id="status">ارفع الصوت والصور الأول.</div>
+    <a class="dl" id="dl" download="reel.webm">تنزيل الفيديو</a>
+  </section>
+</main>
+<footer>أداة مجانية لصناعة الريلز الدينية — الصوت والصور مبيتخرجوش من جهازك.</footer>
+<script>
+var audioEl=null, images=[], audioURL=null;
+document.getElementById('audioFile').addEventListener('change',function(e){
+  var f=e.target.files[0]; if(!f)return;
+  if(audioURL)URL.revokeObjectURL(audioURL);
+  audioURL=URL.createObjectURL(f);
+  audioEl=new Audio(audioURL);
+  audioEl.addEventListener('loadedmetadata',function(){
+    setStatus('الصوت جاهز، مدته '+Math.round(audioEl.duration)+' ثانية.');
+  });
+});
+document.getElementById('imageFiles').addEventListener('change',function(e){
+  var files=[].slice.call(e.target.files); images=[];
+  files.forEach(function(f){
+    var img=new Image();
+    img.onload=function(){images.push(img);drawFrame(0);
+      setStatus('اتحملت '+images.length+' صورة من '+files.length+'.')};
+    img.src=URL.createObjectURL(f);
+  });
+});
+function setStatus(t){document.getElementById('status').textContent=t}
+function getLines(){
+  return document.getElementById('lines').value.split('\n')
+    .map(function(s){return s.trim()}).filter(Boolean);
+}
+function sceneAt(t,duration,count){
+  if(!count||!duration)return 0;
+  return Math.min(count-1,Math.floor(t/duration*count));
+}
+function wrapText(ctx,text,maxWidth){
+  var words=text.split(/\s+/),lines=[],line='';
+  words.forEach(function(w){
+    var test=line?line+' '+w:w;
+    if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=w}
+    else line=test;
+  });
+  if(line)lines.push(line);
+  return lines;
+}
+function drawFrame(t){
+  var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+  var W=cv.width,H=cv.height,duration=audioEl?audioEl.duration:0;
+  ctx.fillStyle='#0b1e3a';ctx.fillRect(0,0,W,H);
+  if(images.length){
+    var idx=sceneAt(t,duration,images.length),img=images[idx];
+    var sceneDur=duration?duration/images.length:1;
+    var p=sceneDur?((t-idx*sceneDur)/sceneDur):0;
+    var scale=Math.max(W/img.width,H/img.height)*(1.05+0.1*p);
+    var w=img.width*scale,h=img.height*scale;
+    ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);
+    var grad=ctx.createLinearGradient(0,0,0,H*0.45);
+    grad.addColorStop(0,'rgba(11,30,58,0.82)');grad.addColorStop(1,'rgba(11,30,58,0)');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,W,H*0.45);
+  }
+  ctx.textAlign='center';ctx.direction='rtl';
+  var title=document.getElementById('title').value.trim();
+  if(title){
+    ctx.font='bold 54px system-ui, Tahoma, sans-serif';
+    ctx.fillStyle='#c9a227';
+    ctx.fillText(title,W/2,110);
+  }
+  var lines=getLines();
+  if(lines.length){
+    var li=sceneAt(t,duration,lines.length);
+    ctx.font='bold 76px system-ui, Tahoma, sans-serif';
+    ctx.fillStyle=document.getElementById('textColor').value;
+    ctx.shadowColor='rgba(0,0,0,0.7)';ctx.shadowBlur=18;
+    var wrapped=wrapText(ctx,lines[li],W-140);
+    wrapped.forEach(function(l,i){ctx.fillText(l,W/2,300+i*110)});
+    ctx.shadowBlur=0;
+  }
+}
+function ready(){
+  if(!audioEl){setStatus('ارفع ملف الصوت الأول.');return false}
+  if(!images.length){setStatus('ارفع صور المشاهد الأول.');return false}
+  if(!audioEl.duration){setStatus('استنى الصوت يتحمل ثانية وجرب تاني.');return false}
+  return true;
+}
+var rafId=null;
+function playWithDraw(onDone){
+  audioEl.currentTime=0;
+  var start=performance.now();
+  function tick(){
+    var t=audioEl.currentTime;
+    drawFrame(t);
+    if(!audioEl.ended&&t<audioEl.duration){rafId=requestAnimationFrame(tick)}
+    else if(onDone)onDone();
+  }
+  audioEl.play();tick();
+}
+function preview(){
+  if(!ready())return;
+  setStatus('المعاينة شغالة...');
+  playWithDraw(function(){setStatus('خلصت المعاينة. لو تمام اضغط إنشاء الفيديو.')});
+}
+function make(){
+  if(!ready())return;
+  var cv=document.getElementById('cv');
+  if(!cv.captureStream||typeof MediaRecorder==='undefined'){
+    setStatus('المتصفح ده مش بيدعم إنشاء الفيديو. جرب Chrome على الموبايل أو الكمبيوتر.');return;
+  }
+  var btn=document.getElementById('makeBtn');btn.disabled=true;
+  document.getElementById('dl').style.display='none';
+  var stream=cv.captureStream(30);
+  var actx=new (window.AudioContext||window.webkitAudioContext)();
+  var src=actx.createMediaElementSource(audioEl);
+  var dest=actx.createMediaStreamDestination();
+  src.connect(dest);src.connect(actx.destination);
+  dest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
+  var mime=['video/mp4','video/webm;codecs=vp9,opus','video/webm']
+    .filter(function(m){return MediaRecorder.isTypeSupported(m)})[0]||'';
+  var rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8000000}:undefined);
+  var chunks=[];
+  rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+  rec.onstop=function(){
+    btn.disabled=false;
+    var type=mime||'video/webm';
+    var blob=new Blob(chunks,{type:type});
+    var a=document.getElementById('dl');
+    a.href=URL.createObjectURL(blob);
+    a.download='reel.'+(type.indexOf('mp4')>-1?'mp4':'webm');
+    a.style.display='block';
+    setStatus('الفيديو جاهز، حجمه '+(blob.size/1048576).toFixed(1)+' ميجا. نزّله من الزر الأخضر.');
+  };
+  setStatus('بيتعمل الفيديو دلوقتي، هياخد نفس مدة الصوت...');
+  rec.start(500);
+  playWithDraw(function(){setTimeout(function(){rec.stop()},300)});
+}
+drawFrame(0);
+</script>
+</body>
+</html>
