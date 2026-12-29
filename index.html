@@ -80,11 +80,12 @@ document.getElementById('audioFile').addEventListener('change',function(e){
   });
 });
 document.getElementById('imageFiles').addEventListener('change',function(e){
-  var files=[].slice.call(e.target.files); images=[];
-  files.forEach(function(f){
+  var files=[].slice.call(e.target.files); images=new Array(files.length);
+  var loaded=0;
+  files.forEach(function(f,i){
     var img=new Image();
-    img.onload=function(){images.push(img);drawFrame(0);
-      setStatus('اتحملت '+images.length+' صورة من '+files.length+'.')};
+    img.onload=function(){images[i]=img;loaded++;drawFrame(0);
+      setStatus('اتحملت '+loaded+' صورة من '+files.length+' بالترتيب اللي اخترته.')};
     img.src=URL.createObjectURL(f);
   });
 });
@@ -111,7 +112,7 @@ function drawFrame(t){
   var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
   var W=cv.width,H=cv.height,duration=audioEl?audioEl.duration:0;
   ctx.fillStyle='#0b1e3a';ctx.fillRect(0,0,W,H);
-  if(images.length){
+  if(images.length&&images[sceneAt(t,duration,images.length)]){
     var idx=sceneAt(t,duration,images.length),img=images[idx];
     var sceneDur=duration?duration/images.length:1;
     var p=sceneDur?((t-idx*sceneDur)/sceneDur):0;
@@ -142,7 +143,7 @@ function drawFrame(t){
 }
 function ready(){
   if(!audioEl){setStatus('ارفع ملف الصوت الأول.');return false}
-  if(!images.length){setStatus('ارفع صور المشاهد الأول.');return false}
+  if(!images.length||!images.every(Boolean)){setStatus('استنى الصور تتحمل كلها الأول.');return false}
   if(!audioEl.duration){setStatus('استنى الصوت يتحمل ثانية وجرب تاني.');return false}
   return true;
 }
@@ -163,6 +164,21 @@ function preview(){
   setStatus('المعاينة شغالة...');
   playWithDraw(function(){setStatus('خلصت المعاينة. لو تمام اضغط إنشاء الفيديو.')});
 }
+var actx=null,audioSrc=null,audioDest=null,graphFor=null;
+function ensureAudioGraph(){
+  if(!actx){
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    audioDest=actx.createMediaStreamDestination();
+  }
+  if(graphFor!==audioEl){
+    if(audioSrc)audioSrc.disconnect();
+    audioSrc=actx.createMediaElementSource(audioEl);
+    audioSrc.connect(audioDest);audioSrc.connect(actx.destination);
+    graphFor=audioEl;
+  }
+  if(actx.state==='suspended')actx.resume();
+  return audioDest;
+}
 function make(){
   if(!ready())return;
   var cv=document.getElementById('cv');
@@ -171,11 +187,15 @@ function make(){
   }
   var btn=document.getElementById('makeBtn');btn.disabled=true;
   document.getElementById('dl').style.display='none';
-  var stream=cv.captureStream(30);
-  var actx=new (window.AudioContext||window.webkitAudioContext)();
-  var src=actx.createMediaElementSource(audioEl);
-  var dest=actx.createMediaStreamDestination();
-  src.connect(dest);src.connect(actx.destination);
+  var stream,dest;
+  try{
+    stream=cv.captureStream(30);
+    dest=ensureAudioGraph();
+  }catch(err){
+    btn.disabled=false;
+    setStatus('حصلت مشكلة في تجهيز الصوت. اقفل الصفحة وافتحها تاني وجرب.');
+    return;
+  }
   dest.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
   var mime=['video/mp4','video/webm;codecs=vp9,opus','video/webm']
     .filter(function(m){return MediaRecorder.isTypeSupported(m)})[0]||'';
@@ -190,7 +210,8 @@ function make(){
     a.href=URL.createObjectURL(blob);
     a.download='reel.'+(type.indexOf('mp4')>-1?'mp4':'webm');
     a.style.display='block';
-    setStatus('الفيديو جاهز، حجمه '+(blob.size/1048576).toFixed(1)+' ميجا. نزّله من الزر الأخضر.');
+    setStatus('الفيديو جاهز، حجمه '+(blob.size/1048576).toFixed(1)+' ميجا. نزّله من الزر الأخضر.'+
+      (type.indexOf('mp4')>-1?'':' ملحوظة: الصيغة WebM، وإنستجرام ممكن ما يقبلهاش من الموبايل؛ جرّب Chrome أحدث عشان يطلع MP4.'));
   };
   setStatus('بيتعمل الفيديو دلوقتي، هياخد نفس مدة الصوت...');
   rec.start(500);
